@@ -237,7 +237,7 @@ password sign-in keeps working; the first administrator is always local.
    `<BASE_URL>/api/auth/oidc/callback` (Settings > Sign-in shows it, built from `BASE_URL`). Note the client ID and create a client secret.
 2. Make the provider put the person's groups into the ID token (a `groups` claim; the claim name is configurable).
 3. In Heimdall, Settings > Sign-in: enter the issuer URL exactly as the provider publishes it, the client ID and secret, and under
-   "Groups to roles" the groups for admin, operator and viewer (one per line). Press Test to read the provider's discovery
+   "Groups to roles" the groups for admin, operator, viewer and schedule (one per line). Press Test to read the provider's discovery
    document, save, then switch Single sign-on on. Someone in none of the listed groups cannot sign in; the highest role wins.
 4. Keep "Allow password sign-in" on while you try it. Turned off, only administrators can use a password, at
    `<BASE_URL>/sign-in?local=1`; that is the way in if the provider is down or misconfigured.
@@ -246,7 +246,7 @@ password sign-in keeps working; the first administrator is always local.
 
 **Microsoft Entra ID.** Issuer `https://login.microsoftonline.com/<tenant-id>/v2.0`. Under Token configuration add a groups claim
 for security groups, as Group ID, and limit it to groups assigned to the application, which avoids group overage (a token with
-too many groups carries a link instead of the list, and Heimdall does not follow it). Put the group object IDs in the three lists.
+too many groups carries a link instead of the list, and Heimdall does not follow it). Put the group object IDs in the lists.
 Entra sends no `email_verified` claim: to link an existing local account by email, tick "Trust the email address when the provider
 sends no email_verified claim" under More options. New accounts need nothing.
 
@@ -257,6 +257,29 @@ without this step.) An allowed local administrator keeps the administrator role 
 
 People who sign in this way are created on their first sign-in (switch it off to allow only people who already have an account),
 have no Heimdall password, and are marked SSO under Settings > Users. Their role follows their groups at every sign-in.
+
+## Roles and cutover members
+
+Every account has one global role:
+
+| Role | Can |
+|---|---|
+| admin | Everything: users, settings, integrations, and every cutover. |
+| operator | Plan, check, watch and report every cutover. |
+| viewer | Read every cutover, its live board and its report. Cannot change anything. |
+| schedule | See the cutover schedule only: name, date, window, site, status and the next meeting time. Nothing inside a cutover. |
+
+On top of that an administrator can add a person to one cutover, from the cutover's menu (Members): as **member** (read all of
+that cutover, including the live board, the report and the exports) or as **operator** (read and change that cutover). The
+permission on a cutover is the higher of the global role and the membership; deleting rows, phases or the cutover stays with
+administrators. A typical setup maps the whole staff group to schedule and adds the people who work a cutover to it.
+
+Memberships are stored in Heimdall: single sign-on only sets the global role, so a person keeps their memberships across
+sign-ins whatever their groups say. Every change is in the audit log (`cutover.member_added`, `cutover.member_changed`,
+`cutover.member_removed`). The API is `GET /api/cutovers/<id>/members`, `PUT /api/cutovers/<id>/members/<user id>` with
+`{"role": "member"}` or `{"role": "operator"}`, and `DELETE /api/cutovers/<id>/members/<user id>` (administrators only). For a
+schedule-only caller `GET /api/cutovers` returns the schedule fields only, plus `can_open` per cutover; every other request about
+a cutover they are not a member of answers 403.
 
 ## TLS in front
 
